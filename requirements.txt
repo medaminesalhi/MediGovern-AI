@@ -1,0 +1,8 @@
+# Versions imposees par le cahier des charges
+deltalake==1.6.6
+duckdb==2.0.0
+pyarrow==26.0.1
+
+# Etapes 0 et 1
+boto3>=1.35,<2
+requests>=2.32,<3
