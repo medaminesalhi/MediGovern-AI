@@ -175,7 +175,7 @@ def run(quarter):
         ) = 1
         """,
         [quarter],
-    ).fetch_arrow_table()
+    ).to_arrow_table()
 
     if incoming.num_rows == 0:
         raise RuntimeError(
