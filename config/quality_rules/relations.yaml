@@ -1,0 +1,47 @@
+
+# MediGovern AI - Contrat Silver des relations FDA
+version: 1
+family: RELATIONS
+
+# Roles de medicaments declares dans FAERS
+drug_roles:
+  - PS
+  - SS
+  - C
+  - I
+
+# Codes de consequences rapportees
+outcome_codes:
+  - DE
+  - LT
+  - HO
+  - DS
+  - CA
+  - RI
+  - OT
+
+# Chaque anomalie a une severite explicite.
+# critical -> quarantaine
+# warning  -> conservee dans Silver
+
+severity:
+  MISSING_PRIMARYID: critical
+
+  INVALID_DRUG_SEQ: critical
+  MISSING_DRUGNAME: warning
+  UNKNOWN_DRUG_ROLE: warning
+
+  MISSING_REACTION_PT: critical
+
+  MISSING_OUTCOME_CODE: critical
+  UNKNOWN_OUTCOME_CODE: warning
+
+  MISSING_INDICATION: warning
+  INVALID_INDI_DRUG_SEQ: warning
+
+  INVALID_THER_DRUG_SEQ: warning
+  INVALID_OR_PARTIAL_START_DATE: warning
+  INVALID_OR_PARTIAL_END_DATE: warning
+  END_BEFORE_START: warning
+
+  MISSING_RPSR_CODE: warning
