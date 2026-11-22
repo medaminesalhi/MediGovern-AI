@@ -6,3 +6,4 @@ pyarrow==26.0.1
 # Etapes 0 et 1
 boto3>=1.35,<2
 requests>=2.32,<3
+PyYAML==6.0.3

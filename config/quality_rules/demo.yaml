@@ -1,0 +1,100 @@
+
+# Contrat de qualite Silver DEMO.
+# Les valeurs manquantes facultatives ne sont pas rejetees.
+
+version: 1
+family: DEMO
+
+rules:
+  - id: Q02_MISSING_CASEID
+    field: caseid
+    check: required
+    severity: critical
+    action: quarantine
+    description: >
+      Le dossier doit posseder un caseid.
+
+  - id: Q03_INVALID_CASEVERSION
+    field: caseversion
+    check: positive_integer
+    severity: critical
+    action: quarantine
+    description: >
+      La version du dossier doit etre
+      un entier strictement positif.
+
+  - id: Q04_INVALID_FDA_DATE
+    field: fda_dt
+    check: date_yyyymmdd
+    severity: critical
+    action: quarantine
+    description: >
+      La date de reception FDA doit etre valide.
+
+  - id: Q05_DUPLICATE_PRIMARYID
+    field: primaryid
+    check: unique_in_batch
+    severity: critical
+    action: quarantine
+    description: >
+      Un primaryid doit etre unique dans le lot.
+
+  - id: W01_MISSING_AGE
+    field: age
+    check: missing_optional
+    severity: warning
+    action: keep
+    description: >
+      Age manquant : aucune valeur ne sera inventee.
+
+  - id: W02_MISSING_EVENT_DATE
+    field: event_dt
+    check: missing_optional
+    severity: warning
+    action: keep
+    description: >
+      Date de survenue non fournie.
+
+  - id: W03_AGE_UNIT_MISMATCH
+    field: age
+    other_field: age_cod
+    check: pair_presence
+    severity: warning
+    action: keep
+    description: >
+      Age et unite ne sont pas renseignes ensemble.
+
+  - id: W04_INVALID_AGE_VALUE_OR_UNIT
+    field: age
+    other_field: age_cod
+    check: valid_age_measurement
+    severity: warning
+    action: keep
+    description: >
+      Age ou unite non interpretable.
+
+  - id: W05_INVALID_EVENT_DATE
+    field: event_dt
+    check: invalid_optional_date
+    severity: warning
+    action: keep
+    description: >
+      Date de survenue incomplete ou invalide.
+
+  - id: W06_INVALID_WEIGHT_VALUE_OR_UNIT
+    field: wt
+    other_field: wt_cod
+    check: valid_weight_measurement
+    severity: warning
+    action: keep
+    description: >
+      Poids ou unite non interpretable.
+
+  - id: W07_WEIGHT_UNIT_MISMATCH
+    field: wt
+    other_field: wt_cod
+    check: pair_presence
+    severity: warning
+    action: keep
+    description: >
+      Poids et unite ne sont pas renseignes ensemble.

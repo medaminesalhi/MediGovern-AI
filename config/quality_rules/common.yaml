@@ -1,0 +1,15 @@
+
+# Regles communes aux familles FAERS.
+
+version: 1
+family: ALL
+
+rules:
+  - id: Q01_MISSING_PRIMARYID
+    field: primaryid
+    check: required
+    severity: critical
+    action: quarantine
+    description: >
+      L'identifiant de declaration est obligatoire
+      pour relier les tables FDA.
