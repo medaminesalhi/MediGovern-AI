@@ -1,0 +1,34 @@
+
+services:
+  superset:
+    build:
+      context: ./superset
+
+    restart: unless-stopped
+
+    environment:
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Define SUPERSET_SECRET_KEY}
+
+      MEDIGOVERN_S3_ENDPOINT: ${MEDIGOVERN_S3_ENDPOINT:-http://seaweedfs:8333}
+      MEDIGOVERN_S3_ACCESS_KEY: ${MEDIGOVERN_S3_ACCESS_KEY:?Define MEDIGOVERN_S3_ACCESS_KEY}
+      MEDIGOVERN_S3_SECRET_KEY: ${MEDIGOVERN_S3_SECRET_KEY:?Define MEDIGOVERN_S3_SECRET_KEY}
+
+    volumes:
+      - superset_home:/app/superset_home
+      - superset_duckdb:/app/data
+
+      - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - ./superset/init_duckdb.py:/app/pythonpath/init_duckdb.py:ro
+
+    depends_on:
+      seaweedfs:
+        condition: service_started
+
+    ports:
+      - "127.0.0.1:8088:8088"
+
+
+volumes:
+  superset_home:
+  superset_duckdb:
