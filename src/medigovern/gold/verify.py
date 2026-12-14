@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import duckdb
-from deltalake import DeltaTable
 
 from medigovern.gold.common import (
     open_table,

@@ -42,6 +42,9 @@ COMMANDS = {
     "gold-registry": "medigovern.governance.gold_registry",
     # Demonstrations Delta Lake
     "delta-demo": "medigovern.delta_features.demo",
+    "schema-evolution": "medigovern.delta_features.bronze_schema_evolution",
+    "benchmark-real": "medigovern.delta_features.benchmark_real",
+    "data-dictionary": "medigovern.governance.data_dictionary",
 }
 
 
