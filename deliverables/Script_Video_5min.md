@@ -1,21 +1,20 @@
-# Script de la video de demonstration (5 minutes maximum)
+# Script de la vidéo de démonstration (5 minutes maximum)
 
-Written for: les etudiants qui enregistrent la video. Les temps sont en minutes:secondes.
+Fichier attendu : Demonstration_MediGovern.mp4. Les numéros de diapositives correspondent à MediGovern_AI_Presentation_v2.pptx.
 
-| Temps | Duree | Contenu a montrer | Ce qu'il faut dire |
-|---|---|---|---|
-| 0:00 - 0:20 | 20 s | Titre de la diapositive 1 | Nom du projet, equipe, sujet : pharmacovigilance FAERS 2026Q1-Q3. |
-| 0:20 - 0:50 | 30 s | Diapositives 2 et 3 (objectifs, architecture) | Probleme : declarations brutes non exploitables. Solution : Landing, Bronze, Silver, Gold, gouvernance. |
-| 0:50 - 2:10 | 80 s | Terminal : commandes `mg medigovern.ingestion.bronze` puis `mg medigovern.gold.build_all` (second lancement en SKIP) ; rapport `reports/silver_validation.json` | Montrer le lancement du pipeline sur donnees reelles, les volumes (15,56 M lignes, reconciliation 15 561 530 = 15 561 530), et le SKIP du second lancement (aucun changement). |
-| 2:10 - 3:10 | 60 s | Diapositives 9 a 11 (scenarios 1 a 3) | Lire une question metier et le resultat : medicaments suspects, reactions, tendance mensuelle. Dire la limite : declaration n'est pas frequence. |
-| 3:10 - 4:10 | 60 s | Terminal : `mg medigovern.delta_features.demo --root s3://lakehouse/sandbox/delta_features` ; diapositives 15 et 16 | Montrer MERGE, time travel, CHECK, puis RGPD : lignes avant/apres, lecture avant VACUUM et erreur apres VACUUM. Preciser que seule la zone sandbox/ est modifiee. |
-| 4:10 - 4:45 | 35 s | Diapositive 18 (gouvernance) et dashboard Streamlit (http://localhost:8501) | Catalogue, lignage, registre d'effacement ; une requete du dashboard affichee. |
-| 4:45 - 5:00 | 15 s | Diapositive 20 (conclusion) | Resultats principaux et points restants (modification reelle d'un lot, quarantaine sur donnees reelles, verification visuelle du dashboard). |
+| Temps | Affichage | Texte à dire |
+|---|---|---|
+| 0:00 - 0:20 | Diapositive 1 (titre, noms, sujet) | « MediGovern AI, réalisé par Mohamed Amine Salhi et Oussema Zghal. Pipeline d'analyse des déclarations d'effets indésirables de la FDA, trimestres 2026T1 à T3. » |
+| 0:20 - 0:50 | Diapositive 2 (contexte et questions métier) | Le problème : des déclarations dupliquées et révisées, difficiles à exploiter. Lire deux ou trois questions métier. |
+| 0:50 - 2:10 | Terminal : `mg medigovern.gold.build_all` (second lancement, sortie `[SKIP]`), puis `reports/silver_validation.json` | Le 3ᵉ trimestre est traité : 15 561 530 lignes Bronze, autant en Silver, aucune perte. Au second lancement, aucune partition n'est modifiée : les tables Gold sont ignorées. |
+| 2:10 - 3:10 | Diapositive 8 (S1 : médicaments suspects) | « Quels médicaments sont le plus souvent déclarés comme suspects ? DUPIXENT arrive en tête avec 114 413 dossiers, près de quatre fois le second. » |
+| 3:10 - 4:10 | Diapositive 14 (S7 : time travel), puis diapositive 16 (MERGE et démonstrations Lakehouse) | « Une mise à jour fusionne 15 lignes : 10 modifiées, 5 ajoutées. Le taux d'avertissement passe de 27,33 % à 22,58 %, et la version précédente reste consultable. » |
+| 4:10 - 4:45 | Diapositive 18 (gouvernance), puis tableau de bord, vue Gouvernance (http://localhost:8501) | Catalogue de 26 tables, 101 métriques de qualité, lignage table et colonne. |
+| 4:45 - 5:00 | Diapositive 5 (source FAERS et URL FDA) | « Données publiques de la FDA, trimestres 2026T1 à T3, téléchargées depuis le site officiel. » |
 
 ## Consignes
 
-- Le temps total ne doit pas depasser 5:00. Repetition de la mesure: relire le script en chronometrant.
-- Une seule prise de l'ecran terminal : preparer les commandes a l'avance (sans les taper en direct).
-- Ne pas montrer le fichier `.env` ni la valeur du secret S3.
-- Les chiffres cites doivent etre ceux de `reports/` ou de la diapositive correspondante.
-- La video elle-meme n'est pas generee par l'assistant : elle doit etre enregistree par l'equipe (fichier attendu : Demonstration_MediGovern.mp4).
+- Enregistrer en une seule prise, avec un chronomètre. Le total ne doit pas dépasser 5:00.
+- Ne pas lancer la démonstration Delta en direct : la montrer à partir de `reports/delta_features_demo.json`, enregistré à l'avance.
+- Préparer les commandes à l'avance.
+- Ne pas afficher le fichier `.env` ni le secret S3.

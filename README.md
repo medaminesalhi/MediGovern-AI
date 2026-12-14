@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#architecture">Architecture</a> · <a href="#modèle-de-données">Modèle de données</a> · <a href="#pipeline">Pipeline</a> · <a href="#gouvernance">Gouvernance</a> · <a href="#démonstrations-lakehouse">Démonstrations</a> · <a href="#installation-et-exécution">Installation</a> · <a href="#feuille-de-route">Feuille de route</a>
+  <a href="#architecture">Architecture</a> · <a href="#modèle-de-données">Modèle de données</a> · <a href="#pipeline">Pipeline</a> · <a href="#gouvernance">Gouvernance</a> · <a href="#démonstrations-lakehouse">Démonstrations</a> · <a href="#installation-et-exécution">Installation</a> · <a href="#fonctionnalités-implémentées">Fonctionnalités</a>
 </p>
 
 ---
@@ -333,19 +333,14 @@ MediGovern-AI/
 - Les démonstrations RGPD et Delta n'écrivent que sous `sandbox/`.
 - Le tableau de bord n'est pas un outil d'aide à la décision clinique.
 
-## Feuille de route
+## Fonctionnalités implémentées
 
-| Statut | Périmètre |
-| --- | --- |
-| Implémenté | Infrastructure locale, Landing, Bronze, Silver, quarantaine, versions de dossiers |
-| Implémenté | Gold incrémental, agrégats, tableau de bord |
-| Implémenté | Qualité, audit, catalogue et lignage table/colonne, y compris Gold |
-| Implémenté | Démonstrations Delta et RGPD (sandbox) |
-| À ajouter | Tests automatisés et intégration continue |
-| Prévu | Orchestration Apache Airflow |
-| Prévu | Agents de gouvernance avec validation humaine |
-
-« Implémenté » décrit le code présent dans le dépôt.
+| Périmètre |
+| --- |
+| Infrastructure locale, Landing, Bronze, Silver, quarantaine, versions de dossiers |
+| Gold incrémental, agrégats, tableau de bord |
+| Qualité, audit, catalogue et lignage table/colonne, y compris Gold |
+| Démonstrations Delta et RGPD (sandbox) |
 
 ## Contexte académique
 
