@@ -226,13 +226,13 @@ Exécutées sur `s3://lakehouse/sandbox/delta_features`, jamais sur les tables d
 
 | Fonctionnalité | Résultat mesuré |
 | --- | --- |
-| Évolution de schéma | Colonne `reporter_country` ajoutée ; 112 lignes sur 150 nulles |
+| Évolution de schéma (Bronze, 3 lots) | Copie sandbox de la table réelle : `report_channel` simulée à 2026Q3 ; refus sans `schema_mode` (30 contre 29 colonnes) ; NULL pour 2026Q1 et 2026Q2 (819 683 lignes) |
 | MERGE | 15 sources → 10 mises à jour, 5 insertions ; version 1 → 2 |
 | Time travel | Avertissements 27,33 % (v1) → 22,58 % (v2) |
 | CHECK `valid_age_range` | Ajouté en v3 ; 1 ligne rejetée, v3 inchangée après rollback |
 | Historique | `DeltaTable.history()` : WRITE, MERGE, ADD CONSTRAINT |
 | RGPD multi-couches | 0 ligne du sujet après DELETE ; 17 tables suivies, 15 illisibles après VACUUM (les 2 autres ne contiennent aucune donnée du sujet) |
-| Compaction / Z-order | Fichiers 120 → 5 ; recherche ponctuelle 211 ms → 14 ms |
+| Compaction / Z-order (copie des données réelles, `gold/faers/fact_drugs`) | 90 fichiers → 3 ; recherche ponctuelle 464 ms → 158 ms (compaction) → 117 ms (Z-order) ; lignes identiques à chaque étape |
 
 ## Tableau de bord
 
