@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 import pyarrow as pa
 from deltalake import DeltaTable, write_deltalake
 
+from medigovern.lineage.history import append_snapshot
+
 from medigovern.ingestion.bronze import (
     bronze_uri,
     delta_storage_options,
@@ -165,6 +167,16 @@ def main():
     )
 
     for column in target_columns:
+        # Cle technique calculee a partir du caseid, sans equivalent
+        # dans l'historique.
+        if column == "case_sk":
+            add(
+                rows, src, dst, ["caseid"], column,
+                "MD5_OF_CAST_CASEID",
+                history.version(), current.version(),
+            )
+            continue
+
         inputs = list(dict.fromkeys([
             column, "caseid", "caseversion_num"
         ]))
@@ -214,6 +226,9 @@ def main():
         mode="overwrite",
         storage_options=options,
     )
+
+    # Journal permanent : l'instantane est ajoute, jamais ecrase.
+    append_snapshot("column_lineage", rows, "lineage_id", options)
 
     table = DeltaTable(
         URI, storage_options=options

@@ -13,6 +13,7 @@ from medigovern.gold.common import build_gold
 FACT_CASES = """
 SELECT
     c.caseid,
+    c.case_sk,
     c.primaryid,
     c.caseversion_num,
     c._batch_id,
@@ -54,6 +55,7 @@ FROM cases c
 FACT_DRUGS = """
 SELECT
     c.caseid,
+    c.case_sk,
     c.primaryid,
     c.caseversion_num,
     c._batch_id,
@@ -80,6 +82,7 @@ INNER JOIN relation d
 FACT_REACTIONS = """
 SELECT
     c.caseid,
+    c.case_sk,
     c.primaryid,
     c.caseversion_num,
     c._batch_id,
@@ -104,6 +107,7 @@ INNER JOIN relation r
 FACT_OUTCOMES = """
 SELECT
     c.caseid,
+    c.case_sk,
     c.primaryid,
     c.caseversion_num,
     c._batch_id,
@@ -150,6 +154,16 @@ FACTS = {
 }
 
 
+# Partition de chaque ligne source : le lot Silver d'origine.
+# Un dossier deplace d'un lot a l'autre modifie les deux lots.
+FACT_GROUPS = {
+    "fact_cases": {"cases": "_batch_id"},
+    "fact_drugs": {"cases": "_batch_id", "relation": "_batch_id"},
+    "fact_reactions": {"cases": "_batch_id", "relation": "_batch_id"},
+    "fact_outcomes": {"cases": "_batch_id", "relation": "_batch_id"},
+}
+
+
 def main():
     parser = argparse.ArgumentParser()
 
@@ -177,6 +191,7 @@ def main():
             sql,
             sources,
             partition_by=["_batch_id"],
+            source_groups=FACT_GROUPS[name],
         )
 
 

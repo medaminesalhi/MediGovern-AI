@@ -29,6 +29,7 @@ def definitions():
     for field in (
         "caseid", "primaryid", "caseversion_num", "_batch_id",
         "fda_date", "event_date", "age_years", "weight_kg",
+        "case_sk",
     ):
         add("fact_cases", field, "cases", [field])
 
@@ -63,6 +64,7 @@ def definitions():
         for field in (
             "caseid", "primaryid",
             "caseversion_num", "_batch_id",
+            "case_sk",
         ):
             add(target, field, "cases", [field])
 
@@ -151,6 +153,26 @@ def definitions():
         ["caseid"], "DISTINCT_JOIN_COUNT_WITH_DRUGS",
     )
 
+    # 7. PARTITIONS ET DIMENSION DE REFERENCE
+    add(
+        "agg_drug_reports",
+        "drug_bucket", "drugs", ["drug_name"], "MD5_BUCKET_16",
+    )
+    add(
+        "agg_reaction_reports",
+        "reaction_bucket", "reactions", ["reaction_name"],
+        "MD5_BUCKET_16",
+    )
+    add(
+        "agg_drug_reaction_pairs",
+        "drug_bucket", "drugs", ["drug_name"], "MD5_BUCKET_16",
+    )
+    add(
+        "agg_outcome_reports",
+        "outcome_description", "dim_outcomes",
+        ["outcome_description"], "LEFT_JOIN_ON_OUTCOME_CODE",
+    )
+
     return result
 
 
@@ -211,9 +233,11 @@ def main():
                 "collected_at_utc": now,
             })
 
-    if len(rows) != 64:
+    # 72 relations : 64 precedentes + case_sk (4 tables), 3 seaux de
+    # partition et outcome_description (dimension de reference).
+    if len(rows) != 72:
         raise RuntimeError(
-            f"64 relations Gold attendues, obtenu {len(rows)}"
+            f"72 relations Gold attendues, obtenu {len(rows)}"
         )
 
     reconcile(

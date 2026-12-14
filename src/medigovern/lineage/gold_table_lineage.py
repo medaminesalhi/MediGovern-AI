@@ -51,9 +51,10 @@ def main():
                 "collected_at_utc": now,
             })
 
-    if len(rows) != 14:
+    # 15 relations : 14 precedentes + dim_outcomes -> agg_outcome_reports.
+    if len(rows) != 15:
         raise RuntimeError(
-            f"14 relations Gold attendues, obtenu {len(rows)}"
+            f"15 relations Gold attendues, obtenu {len(rows)}"
         )
 
     reconcile(

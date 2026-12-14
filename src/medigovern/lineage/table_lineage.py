@@ -11,6 +11,8 @@ import pyarrow as pa
 import pyarrow.dataset as ds
 from deltalake import DeltaTable, write_deltalake
 
+from medigovern.lineage.history import append_snapshot
+
 from medigovern.ingestion.bronze import (
     bronze_uri,
     delta_storage_options,
@@ -208,6 +210,9 @@ def main():
         mode="overwrite",
         storage_options=options,
     )
+
+    # Journal permanent : l'instantane est ajoute, jamais ecrase.
+    append_snapshot("table_lineage", rows, "edge_id", options)
 
     table = DeltaTable(
         URI, storage_options=options

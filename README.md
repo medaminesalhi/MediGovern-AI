@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Reliable, traceable and auditable pharmacovigilance data engineering.</strong>
+  <strong>Pipeline de données reproductible, traçable et auditable pour les déclarations d'effets indésirables FDA (FAERS).</strong>
 </p>
 
 <p align="center">
@@ -16,327 +16,341 @@
 </p>
 
 <p align="center">
-  <a href="#architecture">Architecture</a> · <a href="#data-source">Data source</a> · <a href="#data-governance">Governance</a> · <a href="#dashboard">Dashboard</a> · <a href="#getting-started">Getting started</a> · <a href="#roadmap">Roadmap</a>
+  <a href="#architecture">Architecture</a> · <a href="#modèle-de-données">Modèle de données</a> · <a href="#pipeline">Pipeline</a> · <a href="#gouvernance">Gouvernance</a> · <a href="#démonstrations-lakehouse">Démonstrations</a> · <a href="#installation-et-exécution">Installation</a> · <a href="#feuille-de-route">Feuille de route</a>
 </p>
 
 ---
 
-## Overview
+**Réalisé par** Mohamed Amine Salhi et Oussema Zghal — projet I3, *Data Lakehouse*.
 
-**MediGovern AI** is an academic Data Engineering project designed to transform public FDA adverse-event reports into trustworthy, analysis-ready datasets using a **Medallion Lakehouse architecture**.
+## Vue d'ensemble
 
-The project addresses common challenges in pharmacovigilance data: heterogeneous source files, duplicate and revised case reports, incomplete records, referential inconsistencies, and limited visibility into data quality. It combines versioned Delta tables, configurable quality rules, quarantine, lineage and descriptive analytics within a local, containerized infrastructure.
+**MediGovern AI** transforme les extraits trimestriels publics de la FDA (FAERS) en jeux de données fiables, prêts pour l'analyse, grâce à une architecture **Medallion** (Landing → Bronze → Silver → Gold) construite sur des tables **Delta Lake** versionnées.
 
-The longer-term vision is to extend this foundation with active governance and human-in-the-loop AI agents. The current repository implements the data engineering and governance foundation; AI agents and Airflow orchestration are planned extensions.
+Le projet traite les difficultés typiques de la pharmacovigilance : fichiers hétérogènes, rapports dupliqués ou révisés, enregistrements incomplets, incohérences de référence et faible visibilité sur la qualité. Il combine règles de qualité configurables, quarantaine, historisation des dossiers, lignage, effacement conforme au RGPD et tableau de bord, le tout dans une infrastructure locale conteneurisée.
 
-| 3 | 7 | 21 | 10 |
-| :---: | :---: | :---: | :---: |
-| Target quarters | FAERS file families | Expected source files | Gold tables defined in code |
+### Résultats mesurés (2026T1 à 2026T3)
 
-*These figures describe the configured scope and table definitions, not measured execution results.*
+| Mesure | Valeur |
+| --- | ---: |
+| Fichiers source traités | 21 (3 trimestres × 7 familles) |
+| Lignes Bronze = lignes Silver (réconciliation) | 15 561 530 |
+| Dossiers courants (`cases_current`) | 1 171 145 |
+| Dossiers acceptés avec avertissement | 1 067 401 (6,9 %) |
+| Rejet critique (quarantaine) | 0,0 % sur ce jeu |
+| Tables Gold construites | 10 (4 faits, 6 agrégats) |
+| Métriques de qualité enregistrées | 101 |
+
+Ces chiffres proviennent des rapports générés par le pipeline dans `reports/` et sont reproductibles avec le guide d'installation.
 
 ## Architecture
 
-<p align="center"><img src="docs/images/architecture.svg" alt="MediGovern data flow from FDA source through Landing, Bronze, Silver, Gold and Streamlit, with governance and quarantine" width="100%" /></p>
+```mermaid
+flowchart LR
+    FDA["Extraits FDA FAERS<br/>(TXT, 2026Q1-Q3)"] --> L["Landing<br/>fichiers TXT originaux<br/>+ SHA-256"]
+    L --> B["Bronze<br/>Delta, partitionné par lot"]
+    B --> S["Silver<br/>règles qualité, historique,<br/>case_sk, dim_outcomes"]
+    S --> Q["Quarantaine<br/>rejets critiques"]
+    S --> G["Gold<br/>4 faits + 6 agrégats<br/>incrémental par partition"]
+    G --> D["Dashboard Streamlit<br/>lecture DuckDB"]
+    B -. métadonnées .-> GOV["Gouvernance<br/>qualité, anomalies, catalogue,<br/>lignage, journal"]
+    S -. rapports .-> GOV
+    G -. registre Gold .-> GOV
+    GOV --> D
+    S -. démo RGPD .-> SB["Sandbox<br/>sandbox/delta_features"]
+```
 
-| Layer | Responsibility | Output |
+| Couche | Rôle | Stockage (SeaweedFS, S3) |
 | --- | --- | --- |
-| **Landing** | Discover source files, calculate SHA-256, upload original ASCII extracts and check object metadata | Original TXT files in S3 |
-| **Bronze** | Verify source integrity, parse in batches, preserve raw FDA fields and attach technical metadata | 7 quarterly-partitioned Delta tables |
-| **Silver** | Normalize records, apply validation rules, isolate critical errors and maintain case versions | 8 curated tables plus quarantine |
-| **Gold** | Build analytical facts and aggregates using DuckDB SQL | 4 fact tables and 6 aggregates |
-| **Governance** | Track validation outcomes, anomalies, execution evidence, metadata and lineage | Delta governance tables and JSON reports |
-| **Serving** | Query Gold and Governance datasets using DuckDB and expose descriptive insights | Read-only Streamlit dashboard |
+| **Landing** | Découvre les fichiers, calcule le SHA-256, dépose les TXT d'origine | `s3://lakehouse/landing/faers/<trimestre>/` |
+| **Bronze** | Vérifie l'intégrité, parse par lots, conserve les champs FDA bruts et les métadonnées techniques | `s3://lakehouse/bronze/faers/<famille>` |
+| **Silver** | Normalise, applique les règles, isole les erreurs critiques, tient l'historique des dossiers | `s3://lakehouse/silver/faers/<table>` |
+| **Gold** | Construit faits et agrégats analytiques en SQL DuckDB | `s3://lakehouse/gold/faers/<table>` |
+| **Gouvernance** | Trace résultats qualité, anomalies, preuves d'exécution, catalogue et lignage | `s3://lakehouse/governance/<table>` |
+| **Service** | Expose Gold et gouvernance en lecture seule | Streamlit, port 8501 |
 
-All persistent Lakehouse layers use SeaweedFS S3-compatible storage. Delta Lake provides versioned tables; PyArrow bridges data ingestion and SQL processing. Docker Compose provides the local service environment.
+Le stockage persistant passe par SeaweedFS (API S3). Delta Lake gère les versions et les transactions ; PyArrow fait le pont avec DuckDB ; Docker Compose lance les services.
 
-<details>
-<summary><strong>Interactive source diagram (Mermaid)</strong></summary>
+## Modèle de données
+
+Les tables Silver sont reliées par `primaryid` (un rapport FAERS peut contenir plusieurs médicaments, réactions ou issues). Le dossier courant `cases_current` est identifié par `caseid` et porte une clé technique `case_sk` (MD5 de `caseid`), propagée jusqu'à Gold.
+
+```mermaid
+erDiagram
+    CASES_CURRENT {
+        string caseid PK
+        string case_sk "MD5(caseid)"
+        string primaryid
+        int caseversion_num
+        date fda_date
+        int age_years
+    }
+    DRUG {
+        string primaryid FK
+        int drug_seq
+        string drugname_normalized
+        string role_normalized
+    }
+    REAC {
+        string primaryid FK
+        string reaction_normalized
+    }
+    OUTC {
+        string primaryid FK
+        string outcome_normalized
+    }
+    DIM_OUTCOMES {
+        string outcome_code PK
+        string outcome_description
+    }
+    CASES_CURRENT ||--o{ DRUG : "primaryid"
+    CASES_CURRENT ||--o{ REAC : "primaryid"
+    CASES_CURRENT ||--o{ OUTC : "primaryid"
+    OUTC }o--|| DIM_OUTCOMES : "outcome_code"
+```
+
+### Tables Gold
+
+| Table | Granularité | Partition | Source |
+| --- | --- | --- | --- |
+| `fact_cases` | 1 dossier courant | `_batch_id` | `cases_current` |
+| `fact_drugs` | 1 médicament déclaré | `_batch_id` | `cases_current` × `drug` |
+| `fact_reactions` | 1 réaction déclarée | `_batch_id` | `cases_current` × `reac` |
+| `fact_outcomes` | 1 issue déclarée | `_batch_id` | `cases_current` × `outc` |
+| `agg_reporting_trends` | mois de réception FDA, lot | `time_basis` | `fact_cases` |
+| `agg_demographics` | tranche d'âge × sexe | `sex_code` | `fact_cases` |
+| `agg_drug_reports` | médicament × rôle | `drug_bucket` (16 seaux) | `fact_drugs` |
+| `agg_reaction_reports` | réaction | `reaction_bucket` (16 seaux) | `fact_reactions` |
+| `agg_drug_reaction_pairs` | médicament × réaction (≥ 5 dossiers) | `drug_bucket` (16 seaux) | `fact_drugs` × `fact_reactions` |
+| `agg_outcome_reports` | code d'issue + libellé | `outcome_code` | `fact_outcomes` × `dim_outcomes` |
+
+```mermaid
+erDiagram
+    FACT_CASES ||--o{ FACT_DRUGS : "case_sk"
+    FACT_CASES ||--o{ FACT_REACTIONS : "case_sk"
+    FACT_CASES ||--o{ FACT_OUTCOMES : "case_sk"
+    FACT_CASES ||--o{ AGG_DEMOGRAPHICS : "agrège"
+    FACT_DRUGS ||--o{ AGG_DRUG_REPORTS : "agrège"
+    FACT_REACTIONS ||--o{ AGG_REACTION_REPORTS : "agrège"
+    FACT_DRUGS ||--o{ AGG_DRUG_REACTION_PAIRS : "agrège"
+    FACT_REACTIONS ||--o{ AGG_DRUG_REACTION_PAIRS : "agrège"
+    FACT_OUTCOMES ||--o{ AGG_OUTCOME_REPORTS : "agrège"
+    DIM_OUTCOMES ||--o{ AGG_OUTCOME_REPORTS : "libellé"
+```
+
+## Pipeline
+
+### Qualité : décision à chaque enregistrement
+
+Les règles sont décrites dans [`config/quality_rules/`](config/quality_rules/) : identifiants, dates, unités et règles propres à chaque relation.
+
+```mermaid
+flowchart TD
+    R["Enregistrement Bronze"] --> C{"Règle critique<br/>en échec ?"}
+    C -- oui --> QU["Quarantaine<br/>avec raison de rejet"]
+    C -- non --> W{"Avertissement<br/>présent ?"}
+    W -- oui --> SW["Silver<br/>statut WARNING"]
+    W -- non --> SO["Silver<br/>statut VALID"]
+    SW --> V["Vérification : réconciliation,<br/>références, séquences"]
+    SO --> V
+```
+
+Les avertissements restent visibles dans Silver ; seuls les rejets critiques vont en quarantaine. Sur 2026T1-T3, les avertissements les plus fréquents sont la date d'événement manquante (711 181 dossiers) et l'âge manquant (459 615).
+
+### Versions des dossiers
+
+`cases_history` conserve chaque version acceptée. `cases_current` est alimenté par un **MERGE Delta** qui garde la dernière version valide de chaque `caseid` (sur 2026T3 : 378 144 insertions et 43 259 mises à jour).
+
+### Gold incrémental
+
+Gold ne recalcule que ce qui a changé. Avant d'exécuter le SQL, une **signature MD5 par partition** est calculée sur les sources. Seules les partitions dont la signature change sont recalculées et réécrites.
+
+```mermaid
+sequenceDiagram
+    participant G as build_gold
+    participant S as Sources Delta
+    participant R as reports/gold_*.json
+    participant T as Table Gold
+    G->>S: signature MD5 par partition (avant SQL)
+    S-->>G: signatures courantes
+    G->>R: signatures précédentes
+    alt création, premier lancement, partitionnement modifié ou nouvelle source
+        G->>T: reconstruction complète
+    else partitions modifiées
+        G->>G: SQL sur les seules partitions touchées
+        G->>T: overwrite avec predicate replaceWhere
+    else aucune partition modifiée
+        G-->>G: SKIP, le SQL n'est pas exécuté
+    end
+    G->>R: nouvelles signatures et versions
+```
+
+Un dossier qui passe d'une partition à une autre entraîne la réécriture de l'ancienne et de la nouvelle partition. Une partition devenue vide est supprimée.
+
+## Gouvernance
+
+La gouvernance est intégrée au pipeline, pas ajoutée au tableau de bord.
+
+| Actif | Contenu |
+| --- | --- |
+| `quality_results` | Résultats par règle : gravité, nombre et pourcentage de violations |
+| `anomalies` | Anomalies référentielles enregistrées |
+| `batch_runs` | Preuves d'exécution des lots Silver et du MERGE |
+| `data_catalog` | Schéma, granularité, nombre de lignes et version Delta de chaque table Bronze, Silver et Gold |
+| `table_lineage` | Arêtes de provenance Landing → Bronze → Silver → Gold |
+| `column_lineage` | Correspondances de colonnes et transformations |
+| `lineage_history/<table>` | Journal versionné : un instantané par exécution |
+| `erasure_log` | Registre RGPD (identifiants haschés uniquement, voir ci-dessous) |
+| `quarantine/` | Enregistrements rejetés par une règle critique |
+
+Le catalogue couvre désormais les tables Silver, Bronze et Gold (`gold_registry`), et le lignage couvre aussi Gold (`gold_table_lineage`, `gold_column_lineage`).
+
+### Effacement RGPD
 
 ```mermaid
 flowchart LR
-    FDA["FDA quarterly ASCII extracts"] --> L["Landing · original TXT"]
-    L --> B["Bronze · Delta"]
-    B --> S["Silver · curated Delta"]
-    S --> G["Gold · facts and aggregates"]
-    G --> D["Streamlit dashboard"]
-    S --> Q["Quarantine"]
-    B -. metadata .-> GOV["Governance · audit, quality, lineage"]
-    S -. reports .-> GOV
-    GOV --> D
-    G -. local run reports .-> R["JSON reports"]
+    REQ["Demande d'effacement<br/>caseids du sujet"] --> DEL["DELETE Delta<br/>Bronze, Quarantaine,<br/>Silver, Gold"]
+    REQ --> LAND["Landing :<br/>lignes du sujet retirées<br/>des TXT"]
+    DEL --> GOLD["Gold recalculé<br/>sur les partitions touchées"]
+    DEL --> V1["Versions anciennes<br/>lisibles avant VACUUM"]
+    V1 --> VAC["VACUUM<br/>retention 0 h"]
+    VAC --> V2["Versions anciennes<br/>illisibles après VACUUM"]
+    DEL --> REG["governance/erasure_log<br/>MD5 des caseids"]
 ```
 
-</details>
+La démonstration (sandbox uniquement) prouve que les données du sujet disparaissent des tables actives et des versions anciennes après VACUUM. Le registre conserve la trace de l'effacement sans conserver l'identifiant en clair.
 
-## Data source
+## Démonstrations Lakehouse
 
-The pipeline targets the public **FDA AEMS / FAERS Quarterly Data Extracts** configured in the repository: `2026Q1`, `2026Q2` and `2026Q3`.
+Exécutées sur `s3://lakehouse/sandbox/delta_features`, jamais sur les tables de production.
 
-[Access the official FDA quarterly data extracts](https://fis.fda.gov/extensions/FPD-QDE-FAERS/FPD-QDE-FAERS.html)
-
-| File family | Description |
+| Fonctionnalité | Résultat mesuré |
 | --- | --- |
-| `DEMO` | Case identification and demographic information |
-| `DRUG` | Reported medications and drug roles |
-| `REAC` | Reported adverse reactions |
-| `OUTC` | Reported outcomes |
-| `INDI` | Indications for reported drugs |
-| `THER` | Therapy dates |
-| `RPSR` | Report sources |
+| Évolution de schéma | Colonne `reporter_country` ajoutée ; 112 lignes sur 150 nulles |
+| MERGE | 15 sources → 10 mises à jour, 5 insertions ; version 1 → 2 |
+| Time travel | Avertissements 27,33 % (v1) → 22,58 % (v2) |
+| CHECK `valid_age_range` | Ajouté en v3 ; 1 ligne rejetée, v3 inchangée après rollback |
+| Historique | `DeltaTable.history()` : WRITE, MERGE, ADD CONSTRAINT |
+| RGPD multi-couches | 0 ligne du sujet après DELETE ; 17 tables suivies, 15 illisibles après VACUUM (les 2 autres ne contiennent aucune donnée du sujet) |
+| Compaction / Z-order | Fichiers 120 → 5 ; recherche ponctuelle 211 ms → 14 ms |
 
-The source files are not included in the repository. The configured ingestion expects exactly one matching TXT file per family and quarter, for example `DEMO26Q1.txt`.
+## Tableau de bord
 
-## Data engineering pipeline
+Le tableau de bord Streamlit lit les tables Gold et Gouvernance via DuckDB, avec un cache de cinq minutes.
 
-### Bronze: reproducible raw ingestion
-
-- Verifies SHA-256 against the Landing object's metadata before parsing.
-- Processes source records in batches rather than loading an entire file at once.
-- Preserves FDA source fields as strings and adds technical provenance fields, including `_batch_id`, `_source_file` and `_source_sha256`.
-- Avoids duplicate partition ingestion; explicit replacement is available for a selected partition.
-- Checks row counts and generates JSON execution reports.
-
-### Silver: quality and case version management
-
-Silver applies configurable rules from [`config/quality_rules/`](config/quality_rules/), including identifier checks, date parsing, unit normalization and relationship-specific validation. The historical table `cases_history` retains accepted case versions; `cases_current` uses Delta `MERGE` to retain the latest valid version of each case.
-
-<p align="center"><img src="docs/images/quality-flow.svg" alt="Quality decision flow: critical failures are quarantined; warnings and clean records remain in Silver" width="100%" /></p>
-
-Critical failures are quarantined, while non-critical warnings remain visible in Silver. Verification modules reconcile row counts and inspect references and drug sequences. The current-case materialization is processed in chronological quarter order.
-
-### Gold: analytical data model
-
-| Fact table | Analytical grain |
+| Vue | Contenu |
 | --- | --- |
-| `fact_cases` | Current case report |
-| `fact_drugs` | Reported drug associated with a current case |
-| `fact_reactions` | Reported reaction associated with a current case |
-| `fact_outcomes` | Reported outcome associated with a current case |
+| Vue d'ensemble | Volumes, tendances, classements |
+| Médicaments | Médicaments déclarés comme suspects |
+| Réactions | Réactions les plus fréquentes |
+| Co-déclarations | Paires médicament-réaction |
+| Démographie | Âge et sexe |
+| Issues | Conséquences graves déclarées |
+| Gouvernance | Qualité, anomalies, catalogue, lignage |
 
-The six analytical aggregates are:
+> **Interprétation :** les déclarations FAERS servent à l'exploration descriptive. Un nombre de déclarations n'est pas un taux d'incidence, et une co-déclaration ne prouve pas une causalité.
 
-- `agg_reporting_trends` — FDA receipt month and latest source batch.
-- `agg_demographics` — age groups and sex codes.
-- `agg_drug_reports` — drug names, roles and distinct reported cases.
-- `agg_reaction_reports` — reported reactions and distinct case counts.
-- `agg_drug_reaction_pairs` — co-reported drug–reaction pairs (default minimum: 5 cases).
-- `agg_outcome_reports` — reported outcome codes and case counts.
+## Données source
 
-Gold materialization tracks input Delta versions and output row counts to avoid unnecessary recalculation when the inputs and previous output match.
+Source : [extraits trimestriels FDA FAERS](https://fis.fda.gov/extensions/FPD-QDE-FAERS/FPD-QDE-FAERS.html), trimestres 2026Q1 à 2026Q3. Les fichiers ne sont pas inclus dans le dépôt. La licence et les conditions d'usage doivent être vérifiées sur le site de la FDA.
 
-## Data governance
-
-Governance is embedded in the processing pipeline rather than added only at the visualization layer.
-
-| Asset | Purpose |
+| Famille | Contenu |
 | --- | --- |
-| `quality_results` | Rule-level results, severity, violation counts and percentages |
-| `anomalies` | Recorded referential anomalies |
-| `batch_runs` | Verified Silver processing and case-merge execution evidence |
-| `data_catalog` | Table metadata, schema, grain, row counts and Delta versions |
-| `table_lineage` | Provenance edges from Landing to Bronze, Silver and current cases |
-| `column_lineage` | Column-level mappings and transformation descriptions |
-| `quarantine/` | Records rejected by critical validation rules |
+| `DEMO` | Identification du dossier, démographie |
+| `DRUG` | Médicaments déclarés et rôles |
+| `REAC` | Réactions indésirables |
+| `OUTC` | Issues graves |
+| `INDI` | Indications |
+| `THER` | Dates de thérapie |
+| `RPSR` | Sources du rapport |
 
-The catalog currently covers 15 Bronze and Silver tables; Gold catalog integration is not yet implemented. Catalog classification is marked for review. Current lineage coverage focuses on Landing, Bronze and Silver, including case-version processing.
+## Stack technique
 
-## Dashboard
-
-The Streamlit application provides seven navigation sections. It reads Delta datasets through PyArrow and executes parameterized queries using DuckDB. Cached reads have a five-minute TTL and can be refreshed manually.
-
-| View | Available insights |
+| Technologie | Rôle |
 | --- | --- |
-| Overview | Case counts, drug/reaction mentions, anomalies, trends and rankings |
-| Drugs | Reported medication analysis |
-| Reactions | Reported adverse reactions |
-| Co-reports | Drug–reaction associations within reported cases |
-| Demographics | Age and sex distributions |
-| Outcomes | Reported consequences |
-| Governance | Quality results, anomalies, catalog and table lineage |
+| Python 3.12 | Exécution du pipeline (image Docker) |
+| SeaweedFS 4.48 | Stockage objet compatible S3 |
+| Delta Lake / delta-rs 1.6.6 | Tables transactionnelles et versions |
+| DuckDB 2.0.0 | Analyse SQL en processus |
+| PyArrow 26.0.1 | Traitement colonnaire |
+| Boto3 | Accès à l'API S3 |
+| PyYAML | Configuration des règles qualité |
+| Streamlit | Tableau de bord |
+| Docker Compose | Infrastructure locale reproductible |
 
-> **Interpretation:** FAERS reports support descriptive exploration. Report counts are not incidence rates, and co-reported drug–reaction associations do not establish causation or clinical safety conclusions.
+## Installation et exécution
 
-## Technology stack
+Le guide pas à pas (Windows, Linux, macOS, commandes vérifiées, problèmes fréquents) est dans [`deliverables/Guide_Installation.pdf`](deliverables/Guide_Installation.pdf).
 
-| Technology | Role |
-| --- | --- |
-| Python 3.12 | Pipeline and application runtime (Docker image) |
-| SeaweedFS 4.48 | S3-compatible object storage |
-| Delta Lake / delta-rs 1.6.6 | Transactional table storage and versioning |
-| DuckDB 2.0.0 | In-process SQL analytics |
-| PyArrow 26.0.1 | Columnar processing and dataset access |
-| Boto3 | S3 API access |
-| PyYAML | Quality rule configuration |
-| Streamlit | Interactive analytics and governance dashboard |
-| Docker Compose | Local infrastructure and reproducible execution environment |
+Prérequis : Docker Desktop (ou Docker Engine avec Compose v2) et Python 3.12 (installation dans le guide, section 2).
 
-Versions are taken from the repository's dependency and Compose files; installation compatibility has not been independently tested.
-
-## Getting started
-
-### 1. Prerequisites
-
-- Docker Engine or Docker Desktop with Docker Compose v2.
-- Git, Linux or WSL2; at least 16 GB RAM recommended by the original project README.
-- Sufficient local disk space for source files, Delta tables and temporary SQL data.
-
-Run the following commands in Bash/WSL from the root of the cloned repository.
-
-### 2. Configure the environment
+Résumé :
 
 ```bash
-cp .env.example .env
-mkdir -p data reports
-```
-
-Edit `.env` and replace the placeholder secret with a strong local secret. Set `LOCAL_UID` and `LOCAL_GID` to the IDs of your Linux user (`id -u` and `id -g`) so the application can write its output files.
-
-```dotenv
-S3_ACCESS_KEY_ID=medigovern_local
-S3_SECRET_ACCESS_KEY=REPLACE_WITH_YOUR_SECRET
-S3_BUCKET=lakehouse
-LOCAL_UID=1000
-LOCAL_GID=1000
-```
-
-Never commit the real `.env` file.
-
-### 3. Start SeaweedFS and build the tools image
-
-```bash
+cp .env.example .env                       # puis remplacer le secret S3
 docker compose --env-file .env -f docker/compose.yaml up -d seaweedfs
 docker compose --env-file .env -f docker/compose.yaml --profile tools build app
-```
-
-Define a convenience function to execute project modules in the tools container:
-
-```bash
-mg() {
-  docker compose --env-file .env -f docker/compose.yaml \
-    --profile tools run --rm app python -m "$@"
-}
-```
-
-Wait until the S3 endpoint is ready. The ingestion code requires an existing bucket; if SeaweedFS has not already initialized it, create it with the configured S3 credentials:
-
-```bash
-docker compose --env-file .env -f docker/compose.yaml --profile tools run --rm app \
-  python -c 'from medigovern.ingestion.landing import s3_client, BUCKET; s = s3_client(); s.create_bucket(Bucket=BUCKET) if BUCKET not in [b["Name"] for b in s.list_buckets()["Buckets"]] else None; s.head_bucket(Bucket=BUCKET); print("Bucket ready:", BUCKET)'
-```
-
-### 4. Prepare the quarterly datasets
-
-Download and extract the FDA ASCII archives into the following local directories. Subdirectories are supported by source discovery.
-
-```text
-data/
-├── faers_ascii_2026q1/
-│   ├── DEMO26Q1.txt
-│   ├── DRUG26Q1.txt
-│   └── ...
-├── faers_ascii_2026q2/
-└── faers_ascii_2026q3/
-```
-
-### 5. Execute the pipeline
-
-```bash
-# Landing and Bronze
-mg medigovern.ingestion.landing --quarter ALL --dry-run
+# créer le bucket lakehouse, extraire les archives FDA dans data/, puis :
+mg medigovern.ingestion.create_bucket
 mg medigovern.ingestion.landing --quarter ALL
 mg medigovern.ingestion.bronze --quarter ALL
-
-# Silver: case history and relational tables
-for quarter in 2026Q1 2026Q2 2026Q3; do
-  mg medigovern.silver.audit --quarter "$quarter"
-  mg medigovern.silver.demo --quarter "$quarter"
-  mg medigovern.silver.relations --quarter "$quarter" --family ALL
-  mg medigovern.silver.cases_current --quarter "$quarter"
-done
-mg medigovern.silver.verify
-
-# Governance and lineage
-mg medigovern.governance.quality_results
-mg medigovern.governance.anomalies
-mg medigovern.governance.batch_runs
-mg medigovern.governance.data_catalog
-mg medigovern.lineage.table_lineage
-mg medigovern.lineage.column_lineage
-
-# Gold analytics
-mg medigovern.gold.facts --table ALL
-mg medigovern.gold.aggregates --table ALL
-mg medigovern.gold.verify
+# ... étapes Silver, gouvernance et Gold (voir le guide, section 8)
+mg medigovern.gold.build_all
 ```
 
-Check the exit status and generated files in `reports/` before proceeding between stages. The full Silver verification and governance generation expect all configured quarters.
+`mg` est une fonction shell qui appelle `docker compose ... run --rm app python -m "$@"`. Le CLI central liste toutes les commandes : `python -m medigovern.cli --help`.
 
-### 6. Launch the dashboard
+Le tableau de bord se lance avec la commande décrite dans le guide, section 10, puis s'ouvre sur **http://localhost:8501**.
 
-```bash
-docker compose --env-file .env -f docker/compose.yaml --profile tools run \
-  --rm -p 127.0.0.1:8501:8501 app \
-  python -m streamlit run src/medigovern/dashboard/app.py \
-  --server.address 0.0.0.0 --server.port 8501 --server.headless true
-```
-
-Open **http://localhost:8501** after the required Gold and Governance tables have been created.
-
-To stop the local infrastructure without deleting the storage volume:
-
-```bash
-docker compose --env-file .env -f docker/compose.yaml down
-```
-
-> **Repository note:** The current Compose/Dockerfile default command references `medigovern.cli`, which is absent from the archive. The older `ingestion.pipeline` wrapper also references functions not present in the current ingestion modules. The commands above call the individual implemented modules explicitly instead. They were derived from the source code and have not been run end-to-end in this documentation update.
-
-## Repository structure
+## Structure du dépôt
 
 ```text
 MediGovern-AI/
-├── config/quality_rules/       # Common, DEMO and relation rules
-├── docker/                    # Dockerfile and Compose configuration
-├── docs/images/               # README illustrations (this update)
+├── config/quality_rules/        # règles communes, DEMO et relations
+├── deliverables/                # guide d'installation, présentation, script vidéo
+├── docker/                      # Dockerfile et Compose
+├── docs/images/                 # schémas du README
 ├── src/medigovern/
-│   ├── ingestion/             # Landing and Bronze ingestion
-│   ├── silver/                # Normalization, case versions, validation
-│   ├── gold/                  # Facts, aggregates and checks
-│   ├── governance/            # Quality, anomalies, catalog, run evidence
-│   ├── lineage/               # Table and column provenance
-│   └── dashboard/             # Streamlit application and SQL access
-├── data/                      # Local data (create locally; Git-ignored)
-├── reports/                   # Execution reports (Git-ignored)
+│   ├── ingestion/               # Landing et Bronze
+│   ├── silver/                  # normalisation, versions, vérification, dim_outcomes
+│   ├── gold/                    # faits, agrégats, construction incrémentale
+│   ├── governance/              # qualité, anomalies, catalogue, registre Gold
+│   ├── lineage/                 # lignage table et colonne, journal
+│   ├── delta_features/          # démonstrations Delta et RGPD
+│   ├── dashboard/               # application Streamlit
+│   └── cli.py                   # point d'entrée unique
+├── data/                        # données locales (ignoré par Git)
+├── reports/                     # rapports d'exécution (ignoré par Git)
 ├── .env.example
 ├── requirements.txt
 └── README.md
 ```
 
-## Security and responsible use
+## Sécurité et usage responsable
 
-- Store secrets in `.env`; do not commit credentials, datasets or local execution reports.
-- Keep the S3 API and local dashboard bound to loopback unless explicitly configuring secure remote access.
-- Treat public pharmacovigilance data as sensitive in downstream processing; review classification and access policies before wider deployment.
-- Do not interpret the dashboard as a clinical decision support system.
+- Les secrets vivent dans `.env`, jamais dans le dépôt. Les données, les rapports et le `.env` sont ignorés par Git.
+- SeaweedFS et le tableau de bord ne sont accessibles que depuis la machine locale (`127.0.0.1`).
+- Les démonstrations RGPD et Delta n'écrivent que sous `sandbox/`.
+- Le tableau de bord n'est pas un outil d'aide à la décision clinique.
 
-## Roadmap
+## Feuille de route
 
-| Status | Scope |
+| Statut | Périmètre |
 | --- | --- |
-| Present in code | Local storage infrastructure, Landing and Bronze ingestion |
-| Present in code | Silver transformations, quarantine, case version management and verification |
-| Present in code | Gold facts, aggregates and Streamlit analytics |
-| Present in code | Quality results, batch audit, metadata catalog and table/column lineage |
-| Planned | Extend catalog and lineage coverage to Gold |
-| Planned | Apache Airflow orchestration |
-| Planned | Human-in-the-loop AI governance agents |
+| Implémenté | Infrastructure locale, Landing, Bronze, Silver, quarantaine, versions de dossiers |
+| Implémenté | Gold incrémental, agrégats, tableau de bord |
+| Implémenté | Qualité, audit, catalogue et lignage table/colonne, y compris Gold |
+| Implémenté | Démonstrations Delta et RGPD (sandbox) |
+| À ajouter | Tests automatisés et intégration continue |
+| Prévu | Orchestration Apache Airflow |
+| Prévu | Agents de gouvernance avec validation humaine |
 
-“Present in code” describes implementation files available in the supplied repository, not a certification of successful production execution.
+« Implémenté » décrit le code présent dans le dépôt.
 
-## Academic context
+## Contexte académique
 
-Developed as an **I3 Data Engineering — Data Lakehouse Project**. MediGovern AI explores the intersection of data engineering, responsible healthcare analytics, and auditable data governance.
+Projet réalisé dans le cadre de l'**I3 — Data Lakehouse**, par Mohamed Amine Salhi et Oussema Zghal.
 
 ---
 
-<p align="center"><strong>MediGovern AI</strong><br/>From raw adverse-event reports to governed analytical data.</p>
+<p align="center"><strong>MediGovern AI</strong><br/>Des déclarations brutes aux données analytiques gouvernées.</p>

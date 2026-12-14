@@ -45,7 +45,10 @@ INFO = {
         "Paires co-declarees, seuil >=5 par defaut",
         "une paire medicament-role-reaction",
     ),
-    "agg_outcome_reports": ("Frequence des consequences", "un code OUTC"),
+    "agg_outcome_reports": (
+        "Frequence des consequences avec libelle FDA (dim_outcomes)",
+        "un code OUTC",
+    ),
 }
 
 
