@@ -469,9 +469,7 @@ elif page == "Gouvernance":
         )
 
         st.caption(
-            "Le catalogue inclut actuellement "
-            "les 15 tables Bronze et Silver. "
-            "L'intégration Gold reste à faire."
+            "Le catalogue couvre les couches Bronze, Silver et Gold."
         )
 
     with ltab:

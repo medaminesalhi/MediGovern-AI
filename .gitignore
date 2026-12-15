@@ -16,3 +16,9 @@ reports/
 .idea/
 .DS_Store
 Thumbs.db
+# Videos et audio de la demonstration (fichiers lourds, non versionnes)
+video_demo/
+*.mp4
+*.mov
+*.wav
+*.mp3

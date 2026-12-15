@@ -9,6 +9,7 @@ donc le lot est retraite.
 Le pipeline est ainsi rejouable sans doublon.
 """
 
+import os
 from datetime import datetime, timezone
 
 import pyarrow as pa
@@ -17,7 +18,7 @@ from deltalake import DeltaTable, write_deltalake
 
 from medigovern.gold.common import storage_options
 
-URI = "s3://lakehouse/governance/processed_batches"
+URI = f"s3://{os.getenv('S3_BUCKET', 'lakehouse')}/governance/processed_batches"
 
 SCHEMA = pa.schema([
     ("step", pa.string()),
