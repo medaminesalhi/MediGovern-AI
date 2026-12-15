@@ -36,7 +36,7 @@ Le projet traite les difficultés typiques de la pharmacovigilance : fichiers h�
 | Fichiers source traités | 21 (3 trimestres × 7 familles) |
 | Lignes Bronze = lignes Silver (réconciliation) | 15 561 530 |
 | Dossiers courants (`cases_current`) | 1 171 145 |
-| Dossiers acceptés avec avertissement | 1 067 401 (6,9 %) |
+| Dossiers courants en WARNING | 761 423 (65,0 %) |
 | Rejet critique (quarantaine) | 0,0 % sur ce jeu |
 | Tables Gold construites | 10 (4 faits, 6 agrégats) |
 | Métriques de qualité enregistrées | 101 |
@@ -165,6 +165,8 @@ Les avertissements restent visibles dans Silver ; seuls les rejets critiques von
 
 Gold ne recalcule que ce qui a changé. Avant d'exécuter le SQL, une **signature MD5 par partition** est calculée sur les sources. Seules les partitions dont la signature change sont recalculées et réécrites.
 
+![Log Gold : aucune partition modifiée, SKIP](docs/images/gold_skip_log.png)
+
 ```mermaid
 sequenceDiagram
     participant G as build_gold
@@ -236,9 +238,13 @@ Exécutées sur `s3://lakehouse/sandbox/delta_features`, jamais sur les tables d
 | RGPD multi-couches | 0 ligne du sujet après DELETE ; 17 tables suivies, 15 illisibles après VACUUM (les 2 autres ne contiennent aucune donnée du sujet) |
 | Compaction / Z-order (copie des données réelles, `gold/faers/fact_drugs`) | 90 fichiers → 3 ; recherche ponctuelle 464 ms → 158 ms (compaction) → 117 ms (Z-order) ; lignes identiques à chaque étape |
 
+![Benchmark : temps de requête avant et après compaction et Z-order](docs/images/benchmark_compaction.png)
+
 ## Tableau de bord
 
 Le tableau de bord Streamlit lit les tables Gold et Gouvernance via DuckDB, avec un cache de cinq minutes.
+
+![Tableau de bord : vue d'ensemble du Lakehouse](docs/images/dashboard_vue_ensemble.png)
 
 | Vue | Contenu |
 | --- | --- |

@@ -522,9 +522,29 @@ def run(root: str, report_dir: Path) -> dict:
 
     print("[7/11] Atomicite", flush=True)
     d["atomicity"] = demo_atomicity(sb)
+    at = d["atomicity"]
+    print(f"  Lignes tentees : {at['attempted_rows']}", flush=True)
+    print(f"  Erreur Delta : {at['error'].splitlines()[0]}", flush=True)
+    print(f"  rows_before={at['rows_before']} rows_after={at['rows_after']} "
+          f"version_before={at['version_before']} "
+          f"version_after={at['version_after']} "
+          f"rolled_back={at['rolled_back']}", flush=True)
 
     print("[8/11] Historique des transactions", flush=True)
     d["transaction_history"] = demo_history(sb)
+    print("  version  operation          detail", flush=True)
+    for e in sorted(d["transaction_history"]["entries"],
+                    key=lambda x: x["version"]):
+        m = e["metrics"]
+        if "num_target_rows_inserted" in m:
+            detail = (f"insertions={m['num_target_rows_inserted']} "
+                      f"mises_a_jour={m['num_target_rows_updated']}")
+        elif "num_added_files" in m:
+            detail = f"fichiers_ajoutes={m['num_added_files']}"
+        else:
+            detail = "-"
+        print(f"  {e['version']:<8} {e['operation']:<18} {detail}",
+              flush=True)
 
     print("[4-5/11] RGPD : Landing, Bronze, Quarantaine, Silver, Gold",
           flush=True)
