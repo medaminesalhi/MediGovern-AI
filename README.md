@@ -196,6 +196,8 @@ La gouvernance est intégrée au pipeline, pas ajoutée au tableau de bord.
 | `quality_results` | Résultats par règle : gravité, nombre et pourcentage de violations |
 | `anomalies` | Anomalies référentielles enregistrées |
 | `batch_runs` | Preuves d'exécution des lots Silver et du MERGE |
+| `processed_batches` | Suivi des lots déjà traités (étape, lot, SHA-256 de la source et des règles) : une relance ignore les lots inchangés |
+| Dictionnaire (export local) | Les 112 colonnes Gold et Silver utilisées, dans `reports/Dictionnaire_des_donnees.md` (copie dans `deliverables/`) |
 | `data_catalog` | Schéma, granularité, nombre de lignes et version Delta de chaque table Bronze, Silver et Gold |
 | `table_lineage` | Arêtes de provenance Landing → Bronze → Silver → Gold |
 | `column_lineage` | Correspondances de colonnes et transformations |
