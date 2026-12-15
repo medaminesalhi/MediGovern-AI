@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Pipeline de données reproductible, traçable et auditable pour les déclarations d'effets indésirables FDA (FAERS).</strong>
+  <strong>Pipeline de données pour les déclarations d'effets indésirables FDA (FAERS), avec contrôle qualité et historique des modifications.</strong>
 </p>
 
 <p align="center">
@@ -25,9 +25,9 @@
 
 ## Vue d'ensemble
 
-**MediGovern AI** transforme les extraits trimestriels publics de la FDA (FAERS) en jeux de données fiables, prêts pour l'analyse, grâce à une architecture **Medallion** (Landing → Bronze → Silver → Gold) construite sur des tables **Delta Lake** versionnées.
+**MediGovern AI** traite les extraits trimestriels publics de la FDA (FAERS) et produit des tables **Delta Lake** versionnées, de Landing à Gold, selon une architecture **Medallion** (Landing → Bronze → Silver → Gold). Le projet tourne en local, dans des conteneurs Docker.
 
-Le projet traite les difficultés typiques de la pharmacovigilance : fichiers hétérogènes, rapports dupliqués ou révisés, enregistrements incomplets, incohérences de référence et faible visibilité sur la qualité. Il combine règles de qualité configurables, quarantaine, historisation des dossiers, lignage, effacement conforme au RGPD et tableau de bord, le tout dans une infrastructure locale conteneurisée.
+Les fichiers source sont hétérogènes, des rapports sont dupliqués ou révisés, des enregistrements sont incomplets et les références ne concordent pas toujours. Le pipeline applique des règles de qualité configurables, isole les rejets critiques en quarantaine, historise les dossiers, trace le lignage, permet l'effacement au titre du RGPD et alimente un tableau de bord.
 
 ### Résultats mesurés (2026T1 à 2026T3)
 
@@ -204,7 +204,7 @@ Un dossier qui passe d'une partition à une autre entraîne la réécriture de l
 
 ## Gouvernance
 
-La gouvernance est intégrée au pipeline, pas ajoutée au tableau de bord.
+La gouvernance est produite par le pipeline lui-même : chaque exécution écrit ses contrôles et son lignage.
 
 | Actif | Contenu |
 | --- | --- |
@@ -220,7 +220,7 @@ La gouvernance est intégrée au pipeline, pas ajoutée au tableau de bord.
 | `erasure_log` | Registre RGPD (identifiants haschés uniquement, voir ci-dessous) |
 | `quarantine/` | Enregistrements rejetés par une règle critique |
 
-Le catalogue couvre désormais les tables Silver, Bronze et Gold (`gold_registry`), et le lignage couvre aussi Gold (`gold_table_lineage`, `gold_column_lineage`).
+Le catalogue couvre les tables Silver, Bronze et Gold (`gold_registry`) ; le lignage couvre aussi Gold (`gold_table_lineage`, `gold_column_lineage`).
 
 ### Effacement RGPD
 
@@ -235,7 +235,7 @@ flowchart LR
     DEL --> REG["governance/erasure_log<br/>MD5 des caseids"]
 ```
 
-La démonstration (sandbox uniquement) prouve que les données du sujet disparaissent des tables actives et des versions anciennes après VACUUM. Le registre conserve la trace de l'effacement sans conserver l'identifiant en clair.
+La démonstration (sandbox uniquement) montre que les données du sujet ne sont plus lisibles dans les tables actives ni dans les versions anciennes après VACUUM. Le registre conserve la trace de l'effacement sans conserver l'identifiant en clair.
 
 ## Démonstrations Lakehouse
 
@@ -315,8 +315,31 @@ docker compose --env-file .env -f docker/compose.yaml --profile tools build app
 mg medigovern.ingestion.create_bucket
 mg medigovern.ingestion.landing --quarter ALL
 mg medigovern.ingestion.bronze --quarter ALL
-# ... étapes Silver, gouvernance et Gold (voir le guide, section 8)
+
+# Silver, trimestre par trimestre
+for q in 2026Q1 2026Q2 2026Q3; do
+  mg medigovern.silver.audit --quarter $q
+  mg medigovern.silver.demo --quarter $q
+  mg medigovern.silver.relations --quarter $q --family ALL
+  mg medigovern.silver.cases_current --quarter $q
+done
+mg medigovern.silver.verify
+mg medigovern.silver.dim_outcomes
+
+# Gouvernance et lignage Silver
+mg medigovern.governance.quality_results
+mg medigovern.governance.anomalies
+mg medigovern.governance.batch_runs
+mg medigovern.governance.data_catalog
+mg medigovern.lineage.table_lineage
+mg medigovern.lineage.column_lineage
+
+# Gold (incrémental : le second lancement affiche [SKIP])
 mg medigovern.gold.build_all
+mg medigovern.gold.verify
+mg medigovern.governance.gold_registry
+mg medigovern.lineage.gold_table_lineage
+mg medigovern.lineage.gold_column_lineage
 ```
 
 `mg` est une fonction shell qui appelle `docker compose ... run --rm app python -m "$@"`. Le CLI central liste toutes les commandes : `python -m medigovern.cli --help`.
@@ -363,10 +386,14 @@ MediGovern-AI/
 | Qualité, audit, catalogue et lignage table/colonne, y compris Gold |
 | Démonstrations Delta et RGPD (sandbox) |
 
+## Licence
+
+Projet académique réalisé dans le cadre de l'I3 — Data Lakehouse. Le code est fourni pour usage académique. Les données FAERS restent soumises aux conditions d'utilisation de la FDA.
+
 ## Contexte académique
 
 Projet réalisé dans le cadre de l'**I3 — Data Lakehouse**, par Mohamed Amine Salhi et Oussema Zghal.
 
 ---
 
-<p align="center"><strong>MediGovern AI</strong><br/>Des déclarations brutes aux données analytiques gouvernées.</p>
+<p align="center"><strong>MediGovern AI</strong></p>
