@@ -2,6 +2,7 @@
 """Validation des dix tables Gold MediGovern AI."""
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,7 +31,7 @@ AGGREGATES = (
     "agg_outcome_reports",
 )
 
-REPORTS = Path("/app/reports")
+REPORTS = Path(os.getenv("MEDIGOVERN_REPORT_DIR", "/app/reports"))
 
 
 def scalar(query, **datasets):

@@ -29,7 +29,7 @@ from deltalake import DeltaTable, write_deltalake
 
 from medigovern.gold.common import storage_options
 
-SRC = "s3://lakehouse/bronze/faers/demo"
+SRC = f"s3://{os.getenv('S3_BUCKET', 'lakehouse')}/bronze/faers/demo"
 QUARTERS = ["2026Q1", "2026Q2", "2026Q3"]
 CHANNELS = ["MANUFACTURER", "HEALTH_PROFESSIONAL", "CONSUMER"]
 SIMULATED_COLUMN = "report_channel"
