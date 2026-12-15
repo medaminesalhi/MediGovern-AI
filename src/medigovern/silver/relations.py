@@ -5,6 +5,7 @@ Relance apres incident : repartitionne uniquement le trimestre concerne.
 Les commits de Silver et de Quarantine restent independants.
 """
 from __future__ import annotations
+from medigovern.governance.batch_tracking import is_processed, mark_processed
 
 import argparse
 import hashlib
@@ -371,6 +372,10 @@ def run(family, quarter):
         / f"silver_{family.lower()}_{quarter}.json"
     )
 
+    if is_processed(f"silver:{family}", quarter, source_sha, hash_rules):
+        print(f"[SKIP] {family}/{quarter} deja enregistre (suivi).")
+        return
+
     # Idempotence : rapport final + comptages exacts.
     if report_file.exists():
         previous = json.loads(
@@ -397,6 +402,10 @@ def run(family, quarter):
                 print(
                     f"[SKIP] {family}/{quarter} "
                     "deja valide"
+                )
+                mark_processed(
+                    f"silver:{family}", quarter, source_sha, hash_rules,
+                    rows=silver_count, status="VERIFIED",
                 )
                 return
 
@@ -631,6 +640,11 @@ def run(family, quarter):
             "Comptage Delta incorrect : "
             f"silver={actual}, quarantine={q_actual}"
         )
+
+    mark_processed(
+        f"silver:{family}", quarter, source_sha, hash_rules,
+        rows=stats["accepted"],
+    )
 
     report = {
         "status": "SUCCESS",

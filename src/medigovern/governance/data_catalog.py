@@ -90,8 +90,23 @@ def main():
             "SILVER",
             "DEMO_CURRENT",
             silver_uri("DEMO"),
-            "Derniere version valide de chaque dossier FDA",
+            "Derniere version valide de chaque dossier FDA "
+            "(case_sk : cle technique MD5 du caseid)",
             "un caseid",
+            now,
+            options,
+        )
+    )
+
+    # Neuvieme table Silver : dimension de reference des OUTC.
+    rows.append(
+        inspect_table(
+            f"s3://{BUCKET}/silver/faers/dim_outcomes",
+            "SILVER",
+            "DIM_OUTCOMES",
+            "Documentation FDA FAERS (codes OUTC)",
+            "Libelles des codes de consequence declares",
+            "un outcome_code",
             now,
             options,
         )

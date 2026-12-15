@@ -53,6 +53,8 @@ def query(layer, name, sql, params=()):
     con = duckdb.connect(database=":memory:")
 
     try:
+        # Meme precaution que Gold : pas de pushdown vers pyarrow.
+        con.execute("SET disabled_optimizers='filter_pushdown'")
         con.register("data", dataset(layer, name))
 
         return con.execute(

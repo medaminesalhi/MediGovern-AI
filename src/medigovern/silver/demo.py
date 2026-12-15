@@ -11,6 +11,7 @@
 """
 
 from __future__ import annotations
+from medigovern.governance.batch_tracking import is_processed, mark_processed
 
 import argparse
 import hashlib
@@ -590,6 +591,16 @@ def main():
         f"version={bronze.version()}"
     )
 
+    src_sha = dataset.head(
+        1,
+        columns=["_source_sha256"],
+        filter=(ds.field("_batch_id") == quarter),
+    ).column("_source_sha256")[0].as_py()
+
+    if is_processed("silver:demo", quarter, src_sha, rule_fingerprint):
+        print(f"[SKIP] Silver DEMO {quarter} deja enregistre (suivi).")
+        return
+
     # Idempotence : ne pas ingerer deux fois
     exists = DeltaTable.is_deltatable(
         SILVER_URI,
@@ -653,6 +664,12 @@ def main():
                 "deja cree : source et regles identiques."
             )
 
+            mark_processed(
+                "silver:demo", quarter, src_sha, rule_fingerprint,
+                rows=silver.to_pyarrow_dataset().count_rows(
+                    filter=(ds.field("_batch_id") == quarter)
+                ), status="VERIFIED",
+            )
             return
 
     # Preparer les sorties
@@ -755,6 +772,11 @@ def main():
             timezone.utc
         ).isoformat(),
     }
+
+    mark_processed(
+        "silver:demo", quarter, src_sha, rule_fingerprint,
+        rows=stats["accepted"],
+    )
 
     output = (
         REPORT_DIR / f"silver_demo_{quarter}.json"

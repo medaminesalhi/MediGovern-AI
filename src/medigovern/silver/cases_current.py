@@ -6,6 +6,7 @@ Executer dans l'ordre : Q1, Q2, Q3.
 La table cases_history reste intacte.
 """
 from __future__ import annotations
+from medigovern.governance.batch_tracking import is_processed, mark_processed
 
 import argparse
 import json
@@ -16,6 +17,7 @@ from pathlib import Path
 import duckdb
 import pyarrow.dataset as ds
 from deltalake import DeltaTable, write_deltalake
+from deltalake.schema import Field, PrimitiveType
 
 from medigovern.ingestion.bronze import delta_storage_options
 from medigovern.ingestion.landing import QUARTERS
@@ -35,6 +37,8 @@ REPORTS = Path(
 
 # Colonnes necessaires a la representation courante.
 # L'historique conserve toutes les autres valeurs FDA.
+CASE_SK_SQL = "md5(CAST(caseid AS VARCHAR))"
+
 COLUMNS = (
     "caseid",
     "primaryid",
@@ -99,6 +103,10 @@ def run(quarter):
         filter=selector,
     ).column(0)[0].as_py()
 
+    if is_processed("silver:cases_current", quarter, source_sha, rules_sha):
+        print(f"[SKIP] cases_current {quarter} deja enregistre (suivi).")
+        return
+
     REPORTS.mkdir(
         parents=True,
         exist_ok=True,
@@ -123,6 +131,10 @@ def run(quarter):
             print(
                 f"[SKIP] cases_current {quarter} "
                 "deja traite"
+            )
+            mark_processed(
+                "silver:cases_current", quarter, source_sha, rules_sha,
+                status="VERIFIED",
             )
             return
 
@@ -161,9 +173,11 @@ def run(quarter):
     # Les autres criteres assurent un ordre deterministe.
     names = ", ".join(COLUMNS)
 
+    # Cle technique stable : MD5 du caseid (identifiant FDA),
+    # utilisee par Gold a la place de la jointure sur caseid texte.
     incoming = con.execute(
         f"""
-        SELECT {names}
+        SELECT {names}, {CASE_SK_SQL} AS case_sk
         FROM history
         WHERE _batch_id = ?
         QUALIFY ROW_NUMBER() OVER (
@@ -198,6 +212,32 @@ def run(quarter):
         CURRENT_URI,
         storage_options=options,
     )
+
+    if exists:
+        # Tables creees avant case_sk : ajouter la colonne puis la
+        # renseigner pour les lignes existantes.
+        current = DeltaTable(
+            CURRENT_URI,
+            storage_options=options,
+        )
+        if "case_sk" not in [
+            f.name for f in current.schema().fields
+        ]:
+            current.alter.add_columns([
+                Field(
+                    "case_sk",
+                    PrimitiveType("string"),
+                    nullable=True,
+                )
+            ])
+            current = DeltaTable(
+                CURRENT_URI,
+                storage_options=options,
+            )
+            current.update(
+                predicate="case_sk IS NULL",
+                updates={"case_sk": CASE_SK_SQL},
+            )
 
     if not exists:
         # Premiere execution, normalement Q1.
@@ -303,6 +343,11 @@ def run(quarter):
             f"{total} lignes / "
             f"{count_unique} dossiers"
         )
+
+    mark_processed(
+        "silver:cases_current", quarter, source_sha, rules_sha,
+        rows=total,
+    )
 
     result = {
         "status": "SUCCESS",
