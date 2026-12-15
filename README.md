@@ -301,7 +301,7 @@ Source : [extraits trimestriels FDA FAERS](https://fis.fda.gov/extensions/FPD-QD
 
 ## Installation et exécution
 
-Le guide pas à pas (Windows, Linux, macOS, commandes vérifiées, problèmes fréquents) est dans [`deliverables/Guide_Installation.pdf`](deliverables/Guide_Installation.pdf).
+Le guide pas à pas (Windows, Linux, macOS, commandes, problèmes fréquents) est dans [`deliverables/Guide_Installation.pdf`](deliverables/Guide_Installation.pdf).
 
 Prérequis : Docker Desktop (ou Docker Engine avec Compose v2) et Python 3.12 (installation dans le guide, section 2).
 
