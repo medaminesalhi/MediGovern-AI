@@ -13,6 +13,7 @@ Objectif :
 """
 
 from __future__ import annotations
+from medigovern.governance.batch_tracking import is_processed, mark_processed
 
 import argparse
 import csv
@@ -365,6 +366,21 @@ def ingest_one(s3, info, replace=False):
 
     table = existing_table(uri, options)
 
+    # Table de suivi : lot deja enregistre avec la meme source.
+    if not replace and is_processed(
+        f"bronze:{family}", quarter, info["sha256"]
+    ):
+        print(f"[SKIP] Bronze {family}/{quarter} deja enregistree (suivi).")
+        return {
+            "quarter": quarter,
+            "family": family,
+            "status": "skipped",
+            "rows": partition_row_count(table, quarter) if table else 0,
+            "delta_version": table.version() if table else None,
+            "table_uri": uri,
+            "source_sha256": info["sha256"],
+        }
+
     already_loaded = has_partition(
         table, quarter
     )
@@ -374,6 +390,11 @@ def ingest_one(s3, info, replace=False):
         print(
             f"[SKIP] Bronze {family}/{quarter} "
             "deja ingeree."
+        )
+
+        mark_processed(
+            f"bronze:{family}", quarter, info["sha256"],
+            rows=partition_row_count(table, quarter), status="VERIFIED",
         )
 
         return {
@@ -489,6 +510,10 @@ def ingest_one(s3, info, replace=False):
     print(
         f"[OK] Version Delta : "
         f"{updated.version()}"
+    )
+
+    mark_processed(
+        f"bronze:{family}", quarter, info["sha256"], rows=actual_rows,
     )
 
     return {

@@ -6,6 +6,7 @@ Executer dans l'ordre : Q1, Q2, Q3.
 La table cases_history reste intacte.
 """
 from __future__ import annotations
+from medigovern.governance.batch_tracking import is_processed, mark_processed
 
 import argparse
 import json
@@ -102,6 +103,10 @@ def run(quarter):
         filter=selector,
     ).column(0)[0].as_py()
 
+    if is_processed("silver:cases_current", quarter, source_sha, rules_sha):
+        print(f"[SKIP] cases_current {quarter} deja enregistre (suivi).")
+        return
+
     REPORTS.mkdir(
         parents=True,
         exist_ok=True,
@@ -126,6 +131,10 @@ def run(quarter):
             print(
                 f"[SKIP] cases_current {quarter} "
                 "deja traite"
+            )
+            mark_processed(
+                "silver:cases_current", quarter, source_sha, rules_sha,
+                status="VERIFIED",
             )
             return
 
@@ -334,6 +343,11 @@ def run(quarter):
             f"{total} lignes / "
             f"{count_unique} dossiers"
         )
+
+    mark_processed(
+        "silver:cases_current", quarter, source_sha, rules_sha,
+        rows=total,
+    )
 
     result = {
         "status": "SUCCESS",
