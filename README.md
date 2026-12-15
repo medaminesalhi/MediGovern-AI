@@ -165,7 +165,20 @@ Les avertissements restent visibles dans Silver ; seuls les rejets critiques von
 
 Gold ne recalcule que ce qui a changé. Avant d'exécuter le SQL, une **signature MD5 par partition** est calculée sur les sources. Seules les partitions dont la signature change sont recalculées et réécrites.
 
-![Log Gold : aucune partition modifiée, SKIP](docs/images/gold_skip_log.png)
+```text
+$ python -m medigovern.gold.build_all   (2e exécution, aucune source modifiée)
+
+[SKIP] fact_cases : aucune partition modifiee
+[SKIP] fact_drugs : aucune partition modifiee
+[SKIP] fact_reactions : aucune partition modifiee
+[SKIP] fact_outcomes : aucune partition modifiee
+[SKIP] agg_reporting_trends : aucune partition modifiee
+[SKIP] agg_demographics : aucune partition modifiee
+[SKIP] agg_drug_reports : aucune partition modifiee
+[SKIP] agg_reaction_reports : aucune partition modifiee
+[SKIP] agg_drug_reaction_pairs : aucune partition modifiee
+[SKIP] agg_outcome_reports : aucune partition modifiee
+```
 
 ```mermaid
 sequenceDiagram
